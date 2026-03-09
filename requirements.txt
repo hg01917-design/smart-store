@@ -1,0 +1,7 @@
+flask
+beautifulsoup4
+playwright
+cryptography
+deep-translator
+anthropic
+python-dotenv

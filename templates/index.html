@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1688 이미지 크롤러</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            min-height: 100vh;
+        }
+        .header {
+            background: #fff;
+            border-bottom: 1px solid #e5e5e7;
+            padding: 20px 0;
+            text-align: center;
+        }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .header p { color: #86868b; margin-top: 4px; font-size: 14px; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+
+        .input-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            display: flex;
+            gap: 12px;
+        }
+        .input-section input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #d2d2d7;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .input-section input:focus { border-color: #0071e3; }
+        .input-section button {
+            padding: 12px 28px;
+            background: #0071e3;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+        .input-section button:hover { background: #0077ed; }
+        .input-section button:disabled { background: #86868b; cursor: not-allowed; }
+
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            display: none;
+        }
+        .loading .spinner {
+            width: 36px; height: 36px;
+            border: 3px solid #e5e5e7;
+            border-top-color: #0071e3;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-msg {
+            background: #fff2f2;
+            color: #d70015;
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .result-section { margin-top: 24px; display: none; }
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .result-header h2 { font-size: 20px; font-weight: 600; }
+        .title-section {
+            background: #fff;
+            padding: 20px 24px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .title-row {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0f0f2;
+        }
+        .title-row:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+        .title-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #86868b;
+            min-width: 80px;
+            flex-shrink: 0;
+        }
+        .title-value { font-size: 15px; color: #1d1d1f; word-break: break-all; }
+        .title-seo {
+            font-size: 17px;
+            font-weight: 700;
+            color: #0071e3;
+            word-break: break-all;
+        }
+        .title-seo-len {
+            font-size: 12px;
+            color: #86868b;
+            font-weight: 400;
+            margin-left: 6px;
+        }
+        .copy-btn {
+            font-size: 12px;
+            color: #0071e3;
+            background: #e8f0fe;
+            border: none;
+            border-radius: 4px;
+            padding: 2px 8px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .copy-btn:hover { background: #d0e3fc; }
+
+        .image-group { margin-bottom: 32px; }
+        .image-group h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .badge {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+        .badge-main { background: #e8f5e9; color: #2e7d32; }
+        .badge-detail { background: #e3f2fd; color: #1565c0; }
+        .badge-count { background: #f5f5f7; color: #86868b; }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+        }
+        .image-card {
+            background: #fff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            position: relative;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .image-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+        .image-card img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            display: block;
+        }
+        .image-card .chinese-flag {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            font-size: 20px;
+            filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+        }
+        .image-card .image-actions {
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .image-card .image-actions span {
+            font-size: 12px;
+            color: #86868b;
+        }
+        .image-card .image-actions a {
+            font-size: 12px;
+            color: #0071e3;
+            text-decoration: none;
+        }
+        .image-card .image-actions a:hover { text-decoration: underline; }
+
+        .stats {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #fff;
+            padding: 16px 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            flex: 1;
+            text-align: center;
+        }
+        .stat-card .number { font-size: 28px; font-weight: 700; color: #0071e3; }
+        .stat-card .label { font-size: 13px; color: #86868b; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>1688 이미지 크롤러</h1>
+        <p>1688 상품 URL을 입력하면 대표이미지와 상세이미지를 자동으로 수집합니다</p>
+    </div>
+
+    <div class="container">
+        <div class="input-section">
+            <input type="text" id="urlInput" placeholder="1688 상품 URL을 입력하세요 (예: https://detail.1688.com/offer/...)" />
+            <button id="crawlBtn" onclick="startCrawl()">크롤링 시작</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>이미지를 수집하고 있습니다...</p>
+        </div>
+
+        <div class="error-msg" id="errorMsg"></div>
+
+        <div class="result-section" id="resultSection">
+            <div class="title-section" id="titleSection"></div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="number" id="mainCount">0</div>
+                    <div class="label">대표 이미지</div>
+                </div>
+                <div class="stat-card">
+                    <div class="number" id="detailCount">0</div>
+                    <div class="label">상세 이미지</div>
+                </div>
+                <div class="stat-card">
+                    <div class="number" id="chineseCount">0</div>
+                    <div class="label">중국어 감지</div>
+                </div>
+            </div>
+
+            <div class="image-group" id="mainImagesGroup">
+                <h3>
+                    대표 이미지
+                    <span class="badge badge-main" id="mainBadge">0장</span>
+                </h3>
+                <div class="image-grid" id="mainImages"></div>
+            </div>
+
+            <div class="image-group" id="detailImagesGroup">
+                <h3>
+                    상세 이미지
+                    <span class="badge badge-detail" id="detailBadge">0장</span>
+                </h3>
+                <div class="image-grid" id="detailImages"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlInput = document.getElementById('urlInput');
+        const crawlBtn = document.getElementById('crawlBtn');
+
+        urlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') startCrawl();
+        });
+
+        async function startCrawl() {
+            const url = urlInput.value.trim();
+            if (!url) { urlInput.focus(); return; }
+
+            // UI 상태 전환
+            crawlBtn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('errorMsg').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'none';
+
+            try {
+                const resp = await fetch('/api/crawl', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url }),
+                });
+                const data = await resp.json();
+
+                if (!data.success) {
+                    showError(data.error || '크롤링에 실패했습니다.');
+                    return;
+                }
+
+                renderResult(data);
+            } catch (err) {
+                showError('서버 요청 중 오류가 발생했습니다: ' + err.message);
+            } finally {
+                crawlBtn.disabled = false;
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('errorMsg');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function copyText(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = event.target;
+                const orig = btn.textContent;
+                btn.textContent = '복사됨';
+                setTimeout(() => btn.textContent = orig, 1500);
+            });
+        }
+
+        function renderResult(data) {
+            // 상품명 섹션
+            const titleEl = document.getElementById('titleSection');
+            const ti = data.title_info;
+            if (ti) {
+                titleEl.innerHTML = `
+                    <div class="title-row">
+                        <span class="title-label">원문 (중국어)</span>
+                        <span class="title-value">${ti.original || data.title || '(제목 없음)'}</span>
+                    </div>
+                    <div class="title-row">
+                        <span class="title-label">한국어 번역</span>
+                        <span class="title-value">${ti.translated || '-'}</span>
+                    </div>
+                    <div class="title-row">
+                        <span class="title-label">SEO 상품명</span>
+                        <span class="title-seo">${ti.seo_title || '-'}<span class="title-seo-len">${ti.seo_title ? ti.seo_title.length + '자' : ''}</span></span>
+                        ${ti.seo_title ? `<button class="copy-btn" onclick="copyText('${ti.seo_title.replace(/'/g, "\\'")}')">복사</button>` : ''}
+                    </div>
+                `;
+            } else {
+                titleEl.innerHTML = `
+                    <div class="title-row">
+                        <span class="title-label">상품명</span>
+                        <span class="title-value">${data.title || '(제목 없음)'}</span>
+                    </div>
+                `;
+            }
+
+            // 통계
+            const chineseCount = [...data.main_images, ...data.detail_images].filter(i => i.has_chinese).length;
+            document.getElementById('mainCount').textContent = data.main_images.length;
+            document.getElementById('detailCount').textContent = data.detail_images.length;
+            document.getElementById('chineseCount').textContent = chineseCount;
+            document.getElementById('mainBadge').textContent = data.main_images.length + '장';
+            document.getElementById('detailBadge').textContent = data.detail_images.length + '장';
+
+            // 이미지 렌더링
+            renderImages('mainImages', data.main_images);
+            renderImages('detailImages', data.detail_images);
+
+            // 빈 그룹 숨기기
+            document.getElementById('mainImagesGroup').style.display = data.main_images.length ? 'block' : 'none';
+            document.getElementById('detailImagesGroup').style.display = data.detail_images.length ? 'block' : 'none';
+
+            document.getElementById('resultSection').style.display = 'block';
+        }
+
+        function renderImages(containerId, images) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = images.map((img, i) => `
+                <div class="image-card">
+                    ${img.has_chinese ? '<div class="chinese-flag" title="중국어 텍스트 포함 가능성">&#x1F6A9;</div>' : ''}
+                    <img src="${img.url}" alt="상품 이미지 ${i + 1}" loading="lazy"
+                         onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22><rect fill=%22%23f5f5f7%22 width=%22200%22 height=%22200%22/><text x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%2386868b%22 font-size=%2214%22>로드 실패</text></svg>'"/>
+                    <div class="image-actions">
+                        <span>#${i + 1}</span>
+                        <a href="${img.url}" target="_blank" rel="noopener">원본 보기</a>
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
